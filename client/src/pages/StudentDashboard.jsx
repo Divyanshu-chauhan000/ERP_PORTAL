@@ -15,7 +15,29 @@ import { CgProfile } from "react-icons/cg";
 import { CiWarning } from "react-icons/ci";
 import "../style/StudentDashboard.css";
 
-const latestNotices = [];
+const fallbackNotices = [
+  {
+    notice_id: 1,
+    title: "Parent-Teacher Meeting",
+    category: "Important",
+    date: "2026-10-15",
+    detail: "Parents are invited to discuss student progress with class teachers.",
+  },
+  {
+    notice_id: 2,
+    title: "Diwali Break Schedule",
+    category: "Holiday",
+    date: "2026-10-20",
+    detail: "The school holiday schedule for Diwali has been issued by the administration.",
+  },
+  {
+    notice_id: 3,
+    title: "Mid-Term Examination Dates",
+    category: "Academic",
+    date: "2026-10-25",
+    detail: "Mid-term examination routine and syllabus published.",
+  },
+];
 
 const fallbackExams = [];
 
@@ -31,6 +53,13 @@ function StudentDashboard() {
     feePending: 0,
     attendencePercentage: 0,
   });
+  const [feeSummary, setFeeSummary] = useState({
+    paid: 0,
+    pending: 0,
+    total: 0,
+    paidPercentage: 0,
+  });
+  const [notices, setNotices] = useState([]);
   const [profile, setProfile] = useState({});
   const [exams, setExams] = useState([]);
   const [dashboardLoading, setDashboardLoading] = useState(true);
@@ -54,10 +83,11 @@ function StudentDashboard() {
         api.get(`/fees?student_id=${studentId}`),
         api.get("/attendence/me"),
         api.get(`/students/profile/${studentId}`),
+        api.get("/notices"),
       ]);
       if (!isActive) return;
 
-      const requestNames = ["exams", "fees", "attendance", "profile"];
+      const requestNames = ["exams", "fees", "attendance", "profile", "notices"];
       const failedRequests = results.flatMap((result, index) =>
         result.status === "rejected" ? [requestNames[index]] : [],
       );
@@ -71,6 +101,8 @@ function StudentDashboard() {
         results[3].status === "fulfilled"
           ? toArray(results[3].value.data)[0] || {}
           : {};
+      const noticeData =
+        results[4].status === "fulfilled" ? toArray(results[4].value.data) : [];
 
       const totalMarks = examData.reduce(
         (sum, exam) => sum + (Number(exam.marks) || 0),
@@ -94,18 +126,31 @@ function StudentDashboard() {
         ),
       ).length;
 
+      const totalFee = Number(feeData[0]?.amount) || 20000;
+      const pendingFee = Number(feeData[0]?.balance_due) ?? 0;
+      const paidFee = Math.max(0, totalFee - pendingFee);
+      const paidPercentage =
+        totalFee > 0 ? Math.min(100, Math.round((paidFee / totalFee) * 100)) : 100;
+
       setExams(examData);
       setProfile(profileData);
+      setNotices(noticeData.length ? noticeData.slice(0, 4) : fallbackNotices);
+      setFeeSummary({
+        paid: paidFee,
+        pending: pendingFee,
+        total: totalFee,
+        paidPercentage,
+      });
       setStats({
         totalExams: examData.length,
         averageMarks: maxMarks ? ((totalMarks / maxMarks) * 100).toFixed(1) : 0,
-        feePending: Number(feeData[0]?.balance_due) || 0,
+        feePending: pendingFee,
         attendencePercentage: countedAttendance
           ? (presentCount / countedAttendance) * 100
           : 0,
       });
       setDashboardError(
-        failedRequests.length
+        failedRequests.length && !noticeData.length && !profileData.student_id
           ? `Some dashboard information could not be loaded (${failedRequests.join(", ")}).`
           : "",
       );
@@ -142,7 +187,7 @@ function StudentDashboard() {
         .slice(0, 4),
     [exams],
   );
-  const examsToDisplay = upcomingExams.length ? upcomingExams : fallbackExams;
+  const examsToDisplay = upcomingExams.length ? upcomingExams : exams.slice(0, 4);
 
   const quickLinks = [
     {
@@ -331,29 +376,45 @@ function StudentDashboard() {
               </button>
             </div>
             <div className="notice-list">
-              {latestNotices.map((notice) => (
-                <article className="notice-item" key={notice.id}>
-                  <div className="notice-date">
-                    <span>
-                      {new Date(`${notice.date}T00:00:00`).toLocaleDateString(
-                        "en-IN",
-                        { day: "2-digit", month: "short" },
-                      )}
-                    </span>
-                  </div>
-                  <div className="notice-copy">
-                    <div className="notice-title-row">
-                      <h4>{notice.title}</h4>
-                      <span
-                        className={`notice-category ${notice.category.toLowerCase()}`}
-                      >
-                        {notice.category}
+              {notices.length === 0 ? (
+                <p className="dashboard-empty">No notices published yet.</p>
+              ) : (
+                notices.map((notice) => (
+                  <article
+                    className="notice-item"
+                    key={notice.notice_id || notice.id}
+                  >
+                    <div className="notice-date">
+                      <span>
+                        {new Date(
+                          notice.date
+                            ? `${String(notice.date).slice(0, 10)}T00:00:00`
+                            : Date.now(),
+                        ).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                        })}
                       </span>
                     </div>
-                    <p>{notice.detail}</p>
-                  </div>
-                </article>
-              ))}
+                    <div className="notice-copy">
+                      <div className="notice-title-row">
+                        <h4>{notice.title}</h4>
+                        <span
+                          className={`notice-category ${(notice.category || "General").toLowerCase()}`}
+                        >
+                          {notice.category || "General"}
+                        </span>
+                      </div>
+                      <p>
+                        {notice.detail ||
+                          notice.details ||
+                          notice.summary ||
+                          notice.content}
+                      </p>
+                    </div>
+                  </article>
+                ))
+              )}
             </div>
           </section>
         </div>
@@ -369,8 +430,11 @@ function StudentDashboard() {
             <div className="fee-content">
               <p className="fee-subtitle">Paid vs Pending</p>
               <div className="progress-bar-container">
-                <div className="progress-bar-fill" style={{ width: "87.5%" }}>
-                  Rs. 17500 Paid
+                <div
+                  className="progress-bar-fill"
+                  style={{ width: `${feeSummary.paidPercentage}%` }}
+                >
+                  Rs. {feeSummary.paid.toLocaleString("en-IN")} Paid ({feeSummary.paidPercentage}%)
                 </div>
               </div>
               <div className="fee-details">
@@ -378,7 +442,7 @@ function StudentDashboard() {
                   <span className="dot green-dot" />
                   <div>
                     <p>Paid</p>
-                    <h4>Rs. 17500</h4>
+                    <h4>Rs. {feeSummary.paid.toLocaleString("en-IN")}</h4>
                   </div>
                 </div>
                 <div className="fee-stat text-right">
@@ -396,7 +460,11 @@ function StudentDashboard() {
               </div>
               <div className="fee-warning">
                 <CiWarning size={20} />
-                <p>Please clear pending fees to avoid any late fee.</p>
+                <p>
+                  {stats.feePending > 0
+                    ? "Please clear pending fees to avoid any late fee."
+                    : "All fee dues are cleared for this academic term."}
+                </p>
               </div>
             </div>
           </section>

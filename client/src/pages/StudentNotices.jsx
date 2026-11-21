@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import api from "../api/axios";
 import { FaBullhorn, FaMagnifyingGlass } from "react-icons/fa6";
 import {
   DEMO_STUDENT_CLASS,
@@ -53,9 +54,30 @@ const notices = [
 function StudentNotices() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
+  const [dbNotices, setDbNotices] = useState([]);
   const [teacherPosts] = useState(() =>
     readDemoList(TEACHER_NOTICE_KEY, teacherNotices),
   );
+
+  useEffect(() => {
+    api.get("/notices")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          const mapped = res.data.map((n) => ({
+            id: `db-${n.notice_id}`,
+            title: n.title,
+            category: n.category,
+            date: n.date ? n.date.slice(0, 10) : new Date().toISOString().slice(0, 10),
+            summary: n.detail,
+            details: `Target: ${n.class_id || "All assigned"}. Published by ${n.author || "School"}.`,
+            isNew: true,
+          }));
+          setDbNotices(mapped);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const classNotices = teacherPosts
     .filter(
       (notice) =>
@@ -71,7 +93,7 @@ function StudentNotices() {
       details: `For Class ${notice.classId}. Posted by ${notice.author || "Class teacher"}.`,
       isNew: true,
     }));
-  const allNotices = [...classNotices, ...notices].sort((first, second) =>
+  const allNotices = [...dbNotices, ...classNotices, ...notices].sort((first, second) =>
     second.date.localeCompare(first.date),
   );
   const categories = [

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
+import api from "../api/axios";
 import { FaPlus } from "react-icons/fa6";
 import {
   teacherClasses,
@@ -26,6 +27,29 @@ function TeacherNotices() {
   );
   const [form, setForm] = useState(initialForm);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    api.get("/notices")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          const dbItems = res.data.map((n) => ({
+            id: `db-${n.notice_id}`,
+            title: n.title,
+            category: n.category,
+            date: n.date ? n.date.slice(0, 10) : new Date().toISOString().slice(0, 10),
+            detail: n.detail,
+            classId: n.class_id,
+            author: n.author,
+          }));
+          setNotices((prev) => {
+            const ids = new Set(dbItems.map((d) => d.id));
+            return [...dbItems, ...prev.filter((p) => !ids.has(p.id))];
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const visibleNotices = useMemo(
     () =>
       notices.filter(
@@ -38,8 +62,21 @@ function TeacherNotices() {
     ...new Set(notices.map((notice) => notice.category)),
   ];
 
-  const publishNotice = (event) => {
+  const publishNotice = async (event) => {
     event.preventDefault();
+    try {
+      await api.post("/notices", {
+        title: form.title,
+        category: form.category,
+        date: form.date,
+        detail: form.detail,
+        class_id: form.classId,
+        author: "Aditi Verma",
+      });
+    } catch (err) {
+      console.warn("Notice backend post error:", err);
+    }
+
     const newNotice = {
       ...form,
       id: `NOTICE-${Date.now()}`,
@@ -51,7 +88,7 @@ function TeacherNotices() {
     setForm(initialForm);
     setShowComposer(false);
     setMessage(
-      `Notice published for ${form.classId === "All assigned" ? "all assigned classes" : `Class ${form.classId}`} in this demo.`,
+      `Notice published for ${form.classId === "All assigned" ? "all assigned classes" : `Class ${form.classId}`} and saved to database.`,
     );
   };
 

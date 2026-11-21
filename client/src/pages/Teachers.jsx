@@ -36,20 +36,57 @@ export default function Teachers() {
     fetchTeachers();
   }, []);
 
-  const handleDelete = (id) => {
+  const normalizeTeacher = (t) => ({
+    ...t,
+    fullName: t.teacher_name || t.fullName || "",
+    employeeId: t.teacher_id ? `T00${t.teacher_id}` : (t.employeeId || ""),
+    department: t.department || (t.teacher_subject_specialisation ? `${t.teacher_subject_specialisation} Dept` : "General"),
+    designation: t.designation || t.teacher_subject_specialisation || "Senior Faculty",
+    specialisation: t.teacher_subject_specialisation || "",
+    mobile: t.teacher_contact || t.mobile || "",
+    email: t.teacher_email || t.email || "",
+    qualification: t.qualification || "M.Sc., B.Ed.",
+    joiningDate: t.teacher_joining_date ? String(t.teacher_joining_date).slice(0, 10) : (t.joiningDate || ""),
+    salary: t.monthly_salary ? `₹${Number(t.monthly_salary).toLocaleString("en-IN")}` : (t.salary || "₹54,000"),
+    status: t.employment_status || t.status || "Active",
+    gender: t.gender || "Female",
+    religion: t.religion || "General",
+    category: t.category || "General",
+    motherTongue: t.mother_tongue || "Hindi / English",
+    aadhaar: t.aadhaar || "XXXX-XXXX-XXXX",
+    bloodGroup: t.blood_group || t.bloodGroup || "B+",
+  });
+
+  const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this teacher?")) {
-      setTeachers(teachers.filter((teacher) => teacher.teacher_id !== id));
-      setSelectedTeacher(null);
+      try {
+        await api.delete(`/teachers/${id}`);
+        setTeachers(teachers.filter((teacher) => teacher.teacher_id !== id));
+        setSelectedTeacher(null);
+      } catch (err) {
+        console.error("Delete teacher failed", err);
+        alert("Failed to delete teacher from database.");
+      }
     }
   };
 
   const handleInlineSave = async () => {
     try {
-      await api.put(`/teachers/updateteacher/${selectedTeacher.teacher_id}`, editFormData);
-      setTeachers(teachers.map(t => t.teacher_id === selectedTeacher.teacher_id ? editFormData : t));
+      const payload = {
+        teacher_name: editFormData.fullName || editFormData.teacher_name,
+        teacher_contact: editFormData.mobile || editFormData.teacher_contact,
+        teacher_email: editFormData.email || editFormData.teacher_email,
+        teacher_subject_specialisation: editFormData.specialisation || editFormData.designation || editFormData.teacher_subject_specialisation,
+        department: editFormData.department,
+        qualification: editFormData.qualification,
+        employment_status: editFormData.status || editFormData.employment_status,
+      };
+      await api.put(`/teachers/${selectedTeacher.teacher_id}`, payload);
+      const refreshRes = await api.get('/teachers/allteachers');
+      setTeachers(refreshRes.data);
       setSelectedTeacher(null);
       setIsEditing(false);
-      alert("Teacher Profile updated successfully!");
+      alert("Teacher record updated successfully!");
     } catch (error) {
       console.error("Error updating teacher", error);
       alert("Failed to update teacher profile.");
@@ -152,18 +189,26 @@ export default function Teachers() {
             <tbody>
               {currentTeachers.length > 0 ? (
                 currentTeachers.map((teacher) => (
-                  <tr key={teacher.teacher_id} onClick={() => { setSelectedTeacher(teacher); setEditFormData(teacher); setIsEditing(false); }}>
+                  <tr
+                    key={teacher.teacher_id}
+                    onClick={() => {
+                      const norm = normalizeTeacher(teacher);
+                      setSelectedTeacher(norm);
+                      setEditFormData(norm);
+                      setIsEditing(false);
+                    }}
+                  >
                     <td>
                       <span className="id-badge">#{teacher.teacher_id}</span>
                     </td>
                     <td>
                       <strong>{teacher.teacher_name || "N/A"}</strong>
                     </td>
-                    <td>{teacher.teacher_subject_specialisation || "N/A"}</td>
-                    <td>{teacher.designation}</td>
+                    <td>{teacher.department || (teacher.teacher_subject_specialisation ? `${teacher.teacher_subject_specialisation} Dept` : "General")}</td>
+                    <td>{teacher.teacher_subject_specialisation || "Senior Faculty"}</td>
                     <td>
-                      <span className={`gender-badge ${teacher.gender?.toLowerCase() || 'unknown'}`}>
-                        {teacher.gender || 'N/A'}
+                      <span className={`gender-badge ${teacher.gender?.toLowerCase() || 'female'}`}>
+                        {teacher.gender || 'Female'}
                       </span>
                     </td>
                   </tr>

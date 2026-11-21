@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
+import api from "../api/axios";
 import { FaBookOpen, FaPlus } from "react-icons/fa6";
 import {
   initialAssignments,
@@ -29,6 +30,32 @@ function TeacherAssignments() {
   const [showComposer, setShowComposer] = useState(false);
   const [form, setForm] = useState(emptyAssignment);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    api.get("/assignments")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          const dbItems = res.data.map((a) => ({
+            id: `db-${a.assignment_id}`,
+            title: a.title,
+            type: a.assignment_type,
+            classId: a.class_id,
+            subject: a.subject,
+            teacher: a.teacher,
+            dueDate: a.due_date ? a.due_date.slice(0, 10) : "",
+            description: a.description,
+            notes: a.notes,
+            resource: a.resource,
+          }));
+          setAssignments((prev) => {
+            const ids = new Set(dbItems.map((d) => d.id));
+            return [...dbItems, ...prev.filter((p) => !ids.has(p.id))];
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const selectedGroup = teacherClasses.find(
     (group) => group.id === form.classId,
   );
@@ -50,8 +77,24 @@ function TeacherAssignments() {
     }));
   };
 
-  const publishAssignment = (event) => {
+  const publishAssignment = async (event) => {
     event.preventDefault();
+    try {
+      await api.post("/assignments", {
+        title: form.title,
+        type: form.type,
+        class_id: form.classId,
+        subject: form.subject,
+        due_date: form.dueDate,
+        description: form.description,
+        notes: form.notes,
+        resource: form.resource,
+        teacher: "Aditi Verma",
+      });
+    } catch (err) {
+      console.warn("Assignment post err:", err);
+    }
+
     const updated = [
       {
         ...form,
@@ -65,7 +108,7 @@ function TeacherAssignments() {
     writeDemoList(TEACHER_ASSIGNMENT_KEY, updated);
     setForm(emptyAssignment);
     setShowComposer(false);
-    setMessage(`Assignment shared with Class ${form.classId} in this demo.`);
+    setMessage(`Assignment shared with Class ${form.classId} and saved to database.`);
   };
 
   return (

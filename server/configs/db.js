@@ -2,26 +2,31 @@ const mysql2 = require('mysql2/promise');
 const dotenv = require('dotenv');
 dotenv.config();
 
-let database ;
+let database;
 
-const connectDB = async () =>{
-  
-  try{
-    database = await mysql2.createConnection({
-  host : process.env.DB_HOST,
-  user : process.env.DB_USER,
-  password : process.env.DB_PASSWORD,
-  database : process.env.DB_NAME
-});
-
-  console.log(`Database connected successfully to ${process.env.DB_NAME}`);
+const connectDB = async () => {
+  const required = ['DB_HOST', 'DB_USER', 'DB_NAME'];
+  const missing = required.filter((key) => !process.env[key]);
+  if (missing.length) {
+    throw new Error(`Missing database configuration: ${missing.join(', ')}`);
   }
-  catch(error){
-    console.log("Failed to connect with database ", error);
-    process.exit(1);
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+    throw new Error('JWT_SECRET must be configured with at least 32 characters');
   }
-}
+  database = mysql2.createPool({
+    host: process.env.DB_HOST,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD || '',
+    database: process.env.DB_NAME,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+    charset: 'utf8mb4'
+  });
+  await database.query('SELECT 1');
+  console.log(`Connected to MySQL database ${process.env.DB_NAME}`);
+};
 
 const getDB = () => database;
 
-module.exports = {connectDB , getDB};
+module.exports = {connectDB, getDB};

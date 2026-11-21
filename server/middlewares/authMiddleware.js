@@ -4,17 +4,23 @@ dotenv.config();
 
 const verifyToken = (req, res , next) =>{
   const authHeader = req.headers.authorization;
-  if(!authHeader){
+  if(!authHeader || !authHeader.startsWith('Bearer ')){
     return res.status(401).json({message : "No token provided"});
   }
-  const token = authHeader.split(" ")[1];
+  
   try{
-   const decoded = jwt.verify(token , process.env.JWT_SECRET);
+   if(!process.env.JWT_SECRET){
+     return res.status(500).json({message : "Authentication is not configured"});
+   }
+   const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET);
+   if(!decoded.id || !['admin', 'teacher', 'student'].includes(decoded.role)){
+     return res.status(401).json({message : "Invalid or expired token"});
+   }
    req.user = decoded;
    next();
   }
   catch(error){
-    res.status(401).json({message : "Invalid or expired token "});
+    return res.status(401).json({message : "Invalid or expired token"});
   }
 }
 

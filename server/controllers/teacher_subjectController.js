@@ -14,9 +14,9 @@ const getTeacher_subject = async ( req, res , next) =>{
 const addTeacher_subject = async (req, res , next) =>{
   try{
     const db = getDB();
-    query = "INSERT INTO teacher_subjects (teacher_id , subject_id ) VALUES (?,?)";
+    const query = "INSERT INTO teacher_subjects (teacher_id , subject_id ) VALUES (?,?)";
     const [teacher_subject] = await db.query(query , [req.body.teacher_id , req.body.subject_id]);
-    res.json(teacher_subject);
+    res.status(201).json(teacher_subject);
   }
   catch(error){
    next(error);
@@ -26,9 +26,10 @@ const addTeacher_subject = async (req, res , next) =>{
 const updateTeacher_subject = async (req, res , next) =>{
   try{
     const db = getDB();
-    query = "UPDATE teacher_subjects SET teacher_id = ? , subject_id = ? WHERE teacher_subject_id = ?";
+    const query = "UPDATE teacher_subjects SET teacher_id = ? , subject_id = ? WHERE teacher_subject_id = ?";
 
-    const [teacher_subject] = await db.query(query , [req.body.teacher_id , req.body.subject_id , req.body.params.id]);
+    const [teacher_subject] = await db.query(query , [req.body.teacher_id , req.body.subject_id , req.params.id]);
+    if(!teacher_subject.affectedRows) return res.status(404).json({message: "Teacher-subject assignment not found"});
     res.json(teacher_subject);
   }
   catch(error){

@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FaArrowDown,
   FaFileLines,
   FaGraduationCap,
   FaUpload,
 } from "react-icons/fa6";
+import api from "../api/axios";
 import TeacherPageHeader from "../components/TeacherPageHeader";
 import "../style/teacherPortal.css";
 
@@ -31,6 +32,18 @@ const payslips = [
 function TeacherProfile() {
   const [uploadedFile, setUploadedFile] = useState("");
   const [message, setMessage] = useState("");
+  const [profile, setProfile] = useState(null);
+
+  useEffect(() => {
+    api
+      .get("/teachers/me")
+      .then((res) => {
+        if (res.data && res.data.teacher_id) {
+          setProfile(res.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleFileChange = (event) => {
     const file = event.target.files?.[0];
@@ -39,6 +52,14 @@ function TeacherProfile() {
       setMessage("File selected in this demo. It has not been uploaded.");
     }
   };
+
+  const teacherName = profile?.teacher_name || "Aditi Verma";
+  const initials = teacherName
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   return (
     <main className="teacher-page">
@@ -49,18 +70,26 @@ function TeacherProfile() {
 
       <section className="teacher-panel">
         <div className="teacher-profile-heading">
-          <div className="teacher-avatar">AV</div>
+          <div className="teacher-avatar">{initials}</div>
           <div>
             <p className="teacher-eyebrow">Faculty member</p>
-            <h2>Aditi Verma</h2>
-            <p>Mathematics · Employee ID T001</p>
+            <h2>{teacherName}</h2>
+            <p>
+              {profile?.teacher_subject_specialisation || "Mathematics"} · Employee ID{" "}
+              {profile?.teacher_id || "T001"}
+            </p>
           </div>
-          <span className="teacher-employment-status">Active</span>
+          <span className="teacher-employment-status">
+            {profile?.employment_status || "Active"}
+          </span>
         </div>
         <div className="teacher-profile-grid">
           <div>
             <span>Department</span>
-            <strong>Middle School Mathematics</strong>
+            <strong>
+              {profile?.department ||
+                `${profile?.teacher_subject_specialisation || "General"} Department`}
+            </strong>
           </div>
           <div>
             <span>Assigned classes</span>
@@ -72,15 +101,22 @@ function TeacherProfile() {
           </div>
           <div>
             <span>School email</span>
-            <strong>aditi.verma@school.edu</strong>
+            <strong>
+              {profile?.teacher_email ||
+                `${teacherName.toLowerCase().replace(/\s+/g, ".")}@school.edu`}
+            </strong>
           </div>
           <div>
             <span>Joining date</span>
-            <strong>01 April 2021</strong>
+            <strong>
+              {profile?.teacher_joining_date
+                ? String(profile.teacher_joining_date).slice(0, 10)
+                : "01 April 2021"}
+            </strong>
           </div>
           <div>
             <span>Qualification</span>
-            <strong>M.Sc. Mathematics · B.Ed.</strong>
+            <strong>{profile?.qualification || "M.Sc. · B.Ed."}</strong>
           </div>
         </div>
       </section>

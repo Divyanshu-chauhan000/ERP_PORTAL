@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { FaCalendarCheck, FaTrophy, FaClock, FaBookOpen } from "react-icons/fa";
+import { jwtDecode } from "jwt-decode";
+import api from "../api/axios";
 import {
   DEMO_STUDENT_CLASS,
   DEMO_STUDENT_ID,
@@ -106,6 +108,40 @@ function StudentExams() {
   const [publishedAssessments] = useState(() =>
     readDemoList(TEACHER_RESULT_KEY, []),
   );
+  const [dbResults, setDbResults] = useState([]);
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    try {
+      const decoded = jwtDecode(token);
+      const studentId = decoded.student_id;
+      if (!studentId) return;
+      api
+        .get(`/exam/myExams/${studentId}`)
+        .then((res) => {
+          if (Array.isArray(res.data) && res.data.length) {
+            const mapped = res.data.map((exam) => {
+              const maxMarks = Number(exam.max_marks) || 100;
+              const marks = Number(exam.marks) || 0;
+              const percentage = Math.round((marks / maxMarks) * 100);
+              return {
+                id: `db-${exam.exam_id}`,
+                subject: exam.subject_name || `Subject ${exam.subject_id}`,
+                maxMarks,
+                obtained: marks,
+                grade: getGrade(percentage),
+                status: percentage >= 33 ? "Pass" : "Fail",
+                class: exam.class_name ? `${exam.class_name}` : "Class 8",
+                type: exam.exam_type || "Mid Term",
+              };
+            });
+            setDbResults(mapped);
+          }
+        })
+        .catch(() => {});
+    } catch (e) {}
+  }, []);
 
   const publishedResults = publishedAssessments
     .filter((assessment) => assessment.classId === DEMO_STUDENT_CLASS)
@@ -130,7 +166,7 @@ function StudentExams() {
         },
       ];
     });
-  const allResults = [...publishedResults, ...pastResults];
+  const allResults = [...dbResults, ...publishedResults, ...pastResults];
   const resultClasses = [
     "All Classes",
     ...new Set(allResults.map((result) => result.class)),

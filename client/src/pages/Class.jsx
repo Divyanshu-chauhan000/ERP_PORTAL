@@ -34,12 +34,15 @@ export default function Class() {
     fetchClass();
   }, []);
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this class?")) {
       try {
-        api.delete(`/classes/${id}`); 
-      } catch(e) {}
-      setClasses(classes.filter((c) => c.class_id !== id));
+        await api.delete(`/classes/${id}`); 
+        setClasses(classes.filter((c) => c.class_id !== id));
+      } catch(e) {
+        console.error("Delete failed", e);
+        alert("Failed to delete class from database.");
+      }
     }
   };
 

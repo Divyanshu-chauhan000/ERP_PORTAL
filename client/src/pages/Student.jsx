@@ -36,20 +36,72 @@ export default function Student() {
     fetchStudents();
   }, []);
 
-  const handleDelete = (id) => {
+  const normalizeStudent = (s) => ({
+    ...s,
+    fullName: s.student_name || s.fullName || "",
+    dob: s.student_dob ? String(s.student_dob).slice(0, 10) : (s.dob || ""),
+    gender: s.student_gender || s.gender || "Male",
+    studentMobile: s.student_contact || s.studentMobile || "",
+    studentEmail: s.student_email || s.studentEmail || "",
+    currentAddress: s.student_address || s.currentAddress || "",
+    permanentAddress: s.student_address || s.permanentAddress || "",
+    classSection: s.class_name ? `${s.class_name}${s.class_section ? " - " + s.class_section : ""}` : (s.classSection || ""),
+    rollNumber: s.roll_number || s.rollNumber || "",
+    admissionNumber: s.admission_number || s.admissionNumber || "",
+    admissionDate: s.student_admission_date ? String(s.student_admission_date).slice(0, 10) : (s.admissionDate || ""),
+    status: s.student_status || s.status || "Regular",
+    bloodGroup: s.blood_group || s.bloodGroup || "O+",
+    fatherName: s.father_name || s.student_father_name || s.fatherName || "",
+    fatherMobile: s.father_phone || s.fatherMobile || "",
+    fatherOccupation: s.father_occupation || s.fatherOccupation || "Business / Service",
+    motherName: s.mother_name || s.motherName || "",
+    motherMobile: s.mother_phone || s.motherMobile || "",
+    motherOccupation: s.mother_occupation || s.motherOccupation || "Homemaker / Professional",
+    aadhaar: s.aadhaar_number || s.aadhaar || "XXXX-XXXX-XXXX",
+    nationality: s.nationality || "Indian",
+    emergencyContact: s.emergency_contact || s.emergencyContact || s.student_contact || "",
+    religion: s.religion || "General",
+    category: s.category || "General",
+    motherTongue: s.mother_tongue || "Hindi / English",
+  });
+
+  const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this student?")) {
-      setStudents(students.filter((student) => student.student_id !== id));
-      setSelectedStudent(null);
+      try {
+        await api.delete(`/students/${id}`);
+        setStudents(students.filter((student) => student.student_id !== id));
+        setSelectedStudent(null);
+      } catch (err) {
+        console.error("Delete student failed", err);
+        alert("Failed to delete student from database.");
+      }
     }
   };
 
   const handleInlineSave = async () => {
     try {
-      await api.put(`/students/updatestudent/${selectedStudent.student_id}`, editFormData);
-      setStudents(students.map(s => s.student_id === selectedStudent.student_id ? editFormData : s));
+      const payload = {
+        student_name: editFormData.fullName || editFormData.student_name,
+        student_dob: editFormData.dob || editFormData.student_dob,
+        student_gender: editFormData.gender || editFormData.student_gender,
+        student_contact: editFormData.studentMobile || editFormData.student_contact,
+        student_email: editFormData.studentEmail || editFormData.student_email,
+        student_address: editFormData.permanentAddress || editFormData.student_address,
+        roll_number: editFormData.rollNumber || editFormData.roll_number,
+        admission_number: editFormData.admissionNumber || editFormData.admission_number,
+        student_status: editFormData.status || editFormData.student_status,
+        blood_group: editFormData.bloodGroup || editFormData.blood_group,
+        father_name: editFormData.fatherName || editFormData.father_name,
+        father_phone: editFormData.fatherMobile || editFormData.father_phone,
+        mother_name: editFormData.motherName || editFormData.mother_name,
+        mother_phone: editFormData.motherMobile || editFormData.mother_phone,
+      };
+      await api.put(`/students/${selectedStudent.student_id}`, payload);
+      const refreshRes = await api.get('/students/with-class');
+      setStudents(refreshRes.data);
       setSelectedStudent(null);
       setIsEditing(false);
-      alert("Student Profile updated successfully!");
+      alert("Student profile updated successfully!");
     } catch (error) {
       console.error("Error updating student", error);
       alert("Failed to update student profile.");
@@ -57,7 +109,7 @@ export default function Student() {
   };
 
   const classes = useMemo(() => {
-    const unique = new Set(students.map(s => s.classSection));
+    const unique = new Set(students.map(s => s.class_name).filter(Boolean));
     return ["All", ...Array.from(unique).sort()];
   }, [students]);
 
@@ -152,7 +204,15 @@ export default function Student() {
             <tbody>
               {currentStudents.length > 0 ? (
                 currentStudents.map((student) => (
-                  <tr key={student.student_id} onClick={() => { setSelectedStudent(student); setEditFormData(student); setIsEditing(false); }}>
+                  <tr
+                    key={student.student_id}
+                    onClick={() => {
+                      const norm = normalizeStudent(student);
+                      setSelectedStudent(norm);
+                      setEditFormData(norm);
+                      setIsEditing(false);
+                    }}
+                  >
                     <td>
                       <span className="id-badge">#{student.student_id}</span>
                     </td>
@@ -165,7 +225,7 @@ export default function Student() {
                         {student.student_gender || 'N/A'}
                       </span>
                     </td>
-                    <td>{student.student_father_name || "N/A"}</td>
+                    <td>{student.father_name || student.student_father_name || "N/A"}</td>
                   </tr>
                 ))
               ) : (

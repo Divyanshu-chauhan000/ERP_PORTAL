@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
+import api from "../api/axios";
 import { FaBookOpen, FaCalendarDays } from "react-icons/fa6";
 import {
   DEMO_STUDENT_CLASS,
@@ -10,13 +11,39 @@ import "../style/studentAssignments.css";
 
 function StudentAssignments() {
   const [filter, setFilter] = useState("All");
-  const assignments = useMemo(
-    () =>
-      readDemoList(TEACHER_ASSIGNMENT_KEY, initialAssignments).filter(
-        (assignment) => assignment.classId === DEMO_STUDENT_CLASS,
-      ),
-    [],
+  const [dbAssignments, setDbAssignments] = useState([]);
+  const [localAssignments] = useState(() =>
+    readDemoList(TEACHER_ASSIGNMENT_KEY, initialAssignments).filter(
+      (assignment) => assignment.classId === DEMO_STUDENT_CLASS,
+    ),
   );
+
+  useEffect(() => {
+    api.get("/assignments")
+      .then((res) => {
+        if (Array.isArray(res.data) && res.data.length > 0) {
+          const mapped = res.data.map((a) => ({
+            id: `db-${a.assignment_id}`,
+            title: a.title,
+            type: a.assignment_type,
+            classId: a.class_id,
+            subject: a.subject,
+            teacher: a.teacher,
+            dueDate: a.due_date ? a.due_date.slice(0, 10) : "",
+            description: a.description,
+            notes: a.notes,
+            resource: a.resource,
+          }));
+          setDbAssignments(mapped);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const assignments = useMemo(() => {
+    const ids = new Set(dbAssignments.map((d) => d.id));
+    return [...dbAssignments, ...localAssignments.filter((l) => !ids.has(l.id))];
+  }, [dbAssignments, localAssignments]);
   const visibleAssignments =
     filter === "All"
       ? assignments
