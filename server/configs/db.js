@@ -1,5 +1,6 @@
 const mysql2 = require("mysql2/promise");
 const dotenv = require("dotenv");
+const fs = require('fs');
 dotenv.config();
 
 let database;
